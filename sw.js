@@ -1,5 +1,5 @@
 // Offline cache for Flowfield. Bump VERSION whenever files change so phones pick up the update.
-const VERSION = 'flowfield-v1';
+const VERSION = 'flowfield-v2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/data.js', 'js/music.js', 'js/engine.js', 'js/viz.js', 'js/app.js',

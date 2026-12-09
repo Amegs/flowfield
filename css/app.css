@@ -96,7 +96,7 @@ aside{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(
 .ptabs button{padding:10px 0 12px;font-size:13px;color:var(--muted);border-bottom:2px solid transparent;transition:.2s;font-weight:500}
 .ptabs button:hover{color:var(--text)}
 .ptabs button.active{color:#fff;border-color:var(--a1)}
-.pbody{flex:1;overflow-y:auto;padding:20px 20px 24px}
+.pbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:20px 20px 24px}
 .pbody::-webkit-scrollbar{width:8px}.pbody::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
 .tab{display:none;animation:fadein .35s}
 .tab.active{display:block}
@@ -229,7 +229,7 @@ body.zen main{grid-template-columns:1fr}
 body.zen .transport,body.zen .hero-alt,body.zen .intent .x,body.zen .now .meta{transition:opacity .6s}
 body.zen.calm .transport,body.zen.calm .now .meta,body.zen.calm .wave-tag{opacity:0}
 body.zen.calm{cursor:none}
-.zen-exit{position:fixed;top:16px;right:16px;z-index:5;display:none}
+.zen-exit{position:fixed;top:calc(16px + env(safe-area-inset-top));right:16px;z-index:5;display:none}
 body.zen .zen-exit{display:grid}
 body.zen.calm .zen-exit{opacity:0}
 
@@ -245,7 +245,8 @@ body.zen.calm .zen-exit{opacity:0}
 /* phone */
 @media (max-width:760px){
   html,body{height:100%;overscroll-behavior:none}
-  .app{height:100dvh;grid-template-rows:calc(56px + env(safe-area-inset-top)) 1fr}
+  /* no stacking context here, so the sheet (z 30) layers above its backdrop (z 29) */
+  .app{z-index:auto;height:100dvh;grid-template-rows:calc(56px + env(safe-area-inset-top)) 1fr}
   header{padding:env(safe-area-inset-top) 12px 0;gap:6px}
   .brand{min-width:0;font-size:0;gap:0}.brand i{width:22px;height:22px}
   .today{display:none}.head-right{min-width:0;gap:2px}
@@ -288,8 +289,13 @@ body.zen.calm .zen-exit{opacity:0}
   .modal{padding:26px 22px}.modal h2{font-size:22px}
   .answers button{padding:13px 16px}
   .toast{bottom:calc(84px + env(safe-area-inset-bottom));max-width:90vw;text-align:center}
+  #libList{max-height:none;overflow:visible}
   body.zen .mnav{display:none}
-  body.zen .stage-ui{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  body.zen .stage-ui{padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  /* exit button sits at the bottom on phones, away from the status bar / notch */
+  .zen-exit{top:auto;bottom:calc(22px + env(safe-area-inset-bottom));right:18px;width:46px;height:46px;border-radius:50%;
+    border:1px solid var(--line2);background:rgba(10,12,20,.55);backdrop-filter:blur(10px);color:#fff}
+  body.zen.calm .zen-exit{opacity:.35}
   input[type=range]{height:28px}
 }
 @media (max-width:380px){ .modes button{padding:6px 8px;font-size:12px} .clock{font-size:40px} }
