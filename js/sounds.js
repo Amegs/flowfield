@@ -17,35 +17,35 @@ const SFX = {
  },
  "rain": {
   "file": "sounds/rain.js",
-  "gain": 1.0,
+  "gain": 1.3,
   "title": "Rain light 2 (rural)",
   "author": "jmbphilmes",
   "url": "https://freesound.org/people/jmbphilmes/sounds/200273/"
  },
  "thunder": {
   "file": "sounds/thunder.js",
-  "gain": 1.0,
+  "gain": 1.8,
   "title": "Thunderstorm",
   "author": "regosss",
   "url": "https://freesound.org/people/regosss/sounds/238295/"
  },
  "stream": {
   "file": "sounds/stream.js",
-  "gain": 0.9,
+  "gain": 1.3,
   "title": "Stream River Water Up Close",
   "author": "jackthemurray",
   "url": "https://freesound.org/people/jackthemurray/sounds/433589/"
  },
  "waterfall": {
   "file": "sounds/waterfall.js",
-  "gain": 0.9,
+  "gain": 1.6,
   "title": "Waterfall",
   "author": "nsmusic",
   "url": "https://freesound.org/people/nsmusic/sounds/321886/"
  },
  "forest": {
   "file": "sounds/forest.js",
-  "gain": 1.1,
+  "gain": 3.0,
   "title": "sfx_amb_forest_spring_afternoon-01.wav",
   "author": "bajko",
   "url": "https://freesound.org/people/bajko/sounds/385280/"
@@ -73,21 +73,21 @@ const SFX = {
  },
  "fire": {
   "file": "sounds/fire.js",
-  "gain": 1.2,
+  "gain": 3.0,
   "title": "fireplace",
   "author": "martats",
   "url": "https://freesound.org/people/martats/sounds/138018/"
  },
  "cafe": {
   "file": "sounds/cafe.js",
-  "gain": 1.0,
+  "gain": 1.4,
   "title": "coffee shop ambience",
   "author": "waweee",
   "url": "https://freesound.org/people/waweee/sounds/370973/"
  },
  "train": {
   "file": "sounds/train.js",
-  "gain": 0.9,
+  "gain": 1.8,
   "title": "Riding Train interior recording",
   "author": "gecop",
   "url": "https://freesound.org/people/gecop/sounds/525058/"

@@ -13,9 +13,9 @@ os.makedirs(OUT, exist_ok=True)
 
 # section to use: (start seconds, length seconds) and a level trim relative to the normalized loudness
 CUT = {
-    'waves': (20, 75, 1.0), 'ocean': (10, 75, 1.0), 'rain': (5, 75, 1.0), 'thunder': (2, 110, 1.0),
-    'stream': (3, 60, 0.9), 'waterfall': (3, 58, 0.9), 'forest': (5, 75, 1.1), 'birds': (3, 56, 1.0),
-    'crickets': (10, 75, 0.9), 'wind': (1, 40, 1.0), 'fire': (10, 75, 1.2), 'cafe': (20, 75, 1.0), 'train': (3, 60, 0.9),
+    'waves': (20, 75, 1.0), 'ocean': (10, 75, 1.0), 'rain': (5, 75, 1.3), 'thunder': (2, 110, 1.8),
+    'stream': (3, 60, 1.3), 'waterfall': (3, 58, 1.6), 'forest': (5, 75, 3.0), 'birds': (3, 56, 1.0),
+    'crickets': (10, 75, 0.9), 'wind': (1, 40, 1.0), 'fire': (10, 75, 3.0), 'cafe': (20, 75, 1.4), 'train': (3, 60, 1.8),
 }
 picked = json.load(open(os.path.join(SRC, 'picked.json'), encoding='utf-8'))
 meta = {}
