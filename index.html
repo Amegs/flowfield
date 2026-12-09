@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05060a">
+<meta name="description" content="Generative focus, relax, meditation and sleep music with neural amplitude modulation.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Flowfield">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Flowfield</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235b7cff'/%3E%3Cstop offset='1' stop-color='%23a05cff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='url(%23g)'/%3E%3Cpath d='M12 34c5-10 9-10 14 0s9 10 14 0 9-10 12-4' stroke='white' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-mode="focus">
+<canvas id="bg"></canvas>
+<div class="grain"></div>
+<div class="app">
+  <header>
+    <div class="brand"><i></i><span>Flowfield</span></div>
+    <nav class="modes" id="modes"><span class="pill" id="modePill"></span></nav>
+    <div class="head-right">
+      <div class="today" id="today"></div>
+      <button class="icon-btn" id="quizBtn" title="Personalize (retake quiz)"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+      <button class="icon-btn" id="zenBtn" title="Immersive mode (Z)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage idle" id="stage">
+      <canvas id="orb"></canvas>
+      <div class="stage-ui">
+        <div class="top" id="topBlock">
+          <div class="intent" id="intent">
+            <input id="intentInput" placeholder="What are you focusing on?" maxlength="80" spellcheck="false">
+            <div class="intent-show"><button class="check" id="intentDone" title="Mark as done"></button><span id="intentText"></span><button class="x" id="intentClear" title="Clear">×</button></div>
+          </div>
+          <div class="wave-tag" id="waveTag"></div>
+        </div>
+        <div class="bottom" id="bottomBlock">
+          <div class="caption" id="caption"></div>
+          <div class="hero">
+            <div class="greet" id="greet">Good evening.</div>
+            <button class="hero-btn" id="heroBtn">
+              <span class="hb-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+              <span class="hb-text"><b id="heroTitle">Start your focus stream</b><small id="heroSub"></small></span>
+            </button>
+            <div class="hero-alt" id="heroAlt"></div>
+          </div>
+          <div class="playing">
+            <div class="clock" id="clock">0:00</div>
+            <div class="clock-sub" id="clockSub">Session</div>
+            <div class="now">
+              <div class="act" id="actLabel"></div>
+              <h1 id="trackName">—</h1>
+              <div class="meta" id="trackMeta"></div>
+            </div>
+            <div class="transport">
+              <button class="ghost" id="favBtn" title="Favorite (H)"><svg viewBox="0 0 24 24"><path id="favPath" d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+              <button class="play" id="playBtn" title="Play / pause (Space)"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
+              <button class="ghost" id="skipBtn" title="Skip track (N)"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" fill="currentColor"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside id="panel">
+      <button class="sheet-handle" id="sheetHandle" aria-label="Close panel"></button>
+      <nav class="ptabs" id="ptabs">
+        <button data-tab="session">Session</button><button data-tab="sounds">Sounds</button><button data-tab="library">Library</button><button data-tab="stats">Stats</button>
+      </nav>
+      <div class="pbody">
+        <!-- SESSION -->
+        <div class="tab" data-tab="session">
+          <div class="group"><h3>Activity <span class="sub" id="actCount"></span></h3><div class="chips" id="activityChips"></div><p class="hint" id="actDesc"></p></div>
+          <div class="group"><h3>Genre</h3><div class="chips" id="genreChips"></div><p class="hint" id="genreDesc"></p></div>
+          <div class="group">
+            <h3>Neural effect <span class="info" title="Rhythmic amplitude modulation is added to the music at a rate matched to a brainwave band: beta for focus, alpha for relaxing, theta for meditation, delta for sleep. Higher levels are stronger and more noticeable.">i</span></h3>
+            <div class="seg" id="effectSeg"><button data-v="low">Low</button><button data-v="med">Medium</button><button data-v="high">High</button></div>
+            <label class="switch-row" id="adhdRow"><span><b>ADHD mode</b><small>Strongest modulation and denser, more stimulating music</small></span><input type="checkbox" id="adhd"><i class="switch"></i></label>
+            <p class="hint" id="effectHint"></p>
+            <button class="link" id="retakeQuiz">Find my ideal level — take the 30-second quiz</button>
+          </div>
+          <div class="group">
+            <h3>Timer</h3>
+            <div class="seg" id="timerKind"><button data-v="inf">Infinite</button><button data-v="count">Countdown</button><button data-v="interval">Intervals</button></div>
+            <div class="sub-box" id="countBox">
+              <div class="chips" id="countChips"></div>
+              <label class="num-row">Custom <input type="number" id="countMin" min="1" max="720"> min</label>
+            </div>
+            <div class="sub-box" id="intervalBox">
+              <div class="num-grid">
+                <label>Focus<input type="number" id="ivWork" min="1" max="180"><small>min</small></label>
+                <label>Break<input type="number" id="ivBreak" min="1" max="60"><small>min</small></label>
+                <label>Rounds<input type="number" id="ivRounds" min="1" max="20"><small>×</small></label>
+              </div>
+              <label class="switch-row"><span><b>Relaxing music during breaks</b><small>Otherwise the music pauses</small></span><input type="checkbox" id="breakMusic"><i class="switch"></i></label>
+            </div>
+            <p class="hint" id="timerHint"></p>
+          </div>
+        </div>
+        <!-- SOUNDS -->
+        <div class="tab" data-tab="sounds">
+          <div class="group"><h3>Soundscapes</h3><div class="chips" id="scapeChips"></div></div>
+          <div class="group"><h3>Layer sounds <button class="link small" id="clearLayers">Clear all</button></h3><div class="mixer" id="mixer"></div></div>
+          <div class="group"><h3>Master volume</h3><div class="row"><svg viewBox="0 0 24 24"><path d="M3 10h3l5-4v12l-5-4H3zm13.5 2A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z" fill="currentColor"/></svg><input type="range" id="volume" min="0" max="1" step="0.01"></div></div>
+          <div class="group">
+            <h3>Voice guide</h3>
+            <label class="switch-row"><span><b>Spoken guidance</b><small>Captions always show for guided sessions</small></span><input type="checkbox" id="voiceOn"><i class="switch"></i></label>
+            <select id="voiceSel"></select>
+            <div class="row"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input type="range" id="voiceVol" min="0" max="1" step="0.01"></div>
+            <button class="link" id="voiceTest">Preview voice</button>
+          </div>
+        </div>
+        <!-- LIBRARY -->
+        <div class="tab" data-tab="library">
+          <div class="group"><h3>For you</h3><div class="for-you" id="forYou"></div></div>
+          <div class="group"><h3>Favorites <span class="sub" id="favCount"></span></h3><div class="list" id="favList"></div></div>
+          <div class="group">
+            <h3><span id="libTitle">Track library</span> <span class="sub" id="libCount"></span></h3>
+            <input class="search" id="libSearch" placeholder="Search tracks…" spellcheck="false">
+            <div class="chips small" id="libGenres"></div>
+            <div class="list" id="libList"></div>
+          </div>
+          <div class="group"><h3>Recently played</h3><div class="list" id="recentList"></div></div>
+        </div>
+        <!-- STATS -->
+        <div class="tab" data-tab="stats">
+          <div class="tiles" id="tiles"></div>
+          <div class="group"><h3>Last 7 days</h3><div class="week" id="week"></div><div class="legend" id="legend"></div></div>
+          <div class="group"><h3>All time</h3><div class="list plain" id="allTime"></div></div>
+        </div>
+      </div>
+      <div class="keys"><kbd>Space</kbd> play <kbd>N</kbd> skip <kbd>H</kbd> favorite <kbd>Z</kbd> immersive <kbd>1</kbd>–<kbd>4</kbd> modes <kbd>↑↓</kbd> volume</div>
+    </aside>
+  </main>
+</div>
+
+<!-- Phone: bottom navigation that opens the panel as a sheet -->
+<div class="sheet-backdrop" id="sheetBackdrop"></div>
+<nav class="mnav" id="mnav">
+  <button data-tab="session"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Session</button>
+  <button data-tab="sounds"><svg viewBox="0 0 24 24"><path d="M2 12c2.5 0 2.5-3 5-3s2.5 6 5 6 2.5-6 5-6 2.5 3 5 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Sounds</button>
+  <button data-tab="library"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM20 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Library</button>
+  <button data-tab="stats"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Stats</button>
+</nav>
+
+<!-- Quiz / Wake overlays -->
+<div class="overlay" id="quiz"><div class="modal" id="quizCard"></div></div>
+<div class="overlay" id="wakeOv"><div class="modal center">
+  <div class="sun"></div>
+  <h2>Good morning</h2>
+  <div class="wake-time" id="wakeTime"></div>
+  <p class="hint">The music is gently brightening to wake you.</p>
+  <div class="modal-actions"><button class="btn primary" id="wakeStop">I'm up — stop</button><button class="btn" id="wakeKeep">Keep playing</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="js/data.js"></script>
+<script src="js/music.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/viz.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
