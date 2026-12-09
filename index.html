@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#05060a">
-<meta name="description" content="Generative focus, relax, meditation and sleep music with neural amplitude modulation.">
+<meta name="description" content="Focus, relax, meditation and sleep music, real recordings or generative, with neural amplitude modulation.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -76,8 +76,13 @@
       <div class="pbody">
         <!-- SESSION -->
         <div class="tab" data-tab="session">
+          <div class="group">
+            <h3>Music</h3>
+            <div class="seg" id="sourceSeg"><button data-v="real">Real recordings</button><button data-v="gen">Generative</button><button data-v="mine">My music</button></div>
+            <p class="hint" id="sourceHint"></p>
+          </div>
           <div class="group"><h3>Activity <span class="sub" id="actCount"></span></h3><div class="chips" id="activityChips"></div><p class="hint" id="actDesc"></p></div>
-          <div class="group"><h3>Genre</h3><div class="chips" id="genreChips"></div><p class="hint" id="genreDesc"></p></div>
+          <div class="group" id="genreGroup"><h3>Genre</h3><div class="chips" id="genreChips"></div><p class="hint" id="genreDesc"></p></div>
           <div class="group">
             <h3>Neural effect <span class="info" title="Rhythmic amplitude modulation is added to the music at a rate matched to a brainwave band: beta for focus, alpha for relaxing, theta for meditation, delta for sleep. Higher levels are stronger and more noticeable.">i</span></h3>
             <div class="seg" id="effectSeg"><button data-v="low">Low</button><button data-v="med">Medium</button><button data-v="high">High</button></div>
@@ -126,7 +131,20 @@
             <div class="chips small" id="libGenres"></div>
             <div class="list" id="libList"></div>
           </div>
+          <div class="group">
+            <h3>My music <span class="sub" id="mineCount"></span> <button class="link small" id="mineAdd">+ Add files</button></h3>
+            <input type="file" id="mineInput" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" multiple hidden>
+            <div class="list" id="mineList"></div>
+          </div>
           <div class="group"><h3>Recently played</h3><div class="list" id="recentList"></div></div>
+          <div class="group credits">
+            <h3>Music credits</h3>
+            <p class="hint">Real recordings are streamed from the <a href="https://archive.org" target="_blank" rel="noopener">Internet Archive</a>.<br>
+            Music by Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener">incompetech.com</a>), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.<br>
+            Music by <a href="https://www.sessions.blue" target="_blank" rel="noopener">Blue Dot Sessions</a>, licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>.<br>
+            Chopin recordings by <a href="https://musopen.org" target="_blank" rel="noopener">Musopen</a>, CC0 public domain.<br>
+            Bach: <i>Open Goldberg Variations</i> and <i>Well-Tempered Clavier, Book 1</i> performed by Kimiko Ishizaka, CC0 / public domain.</p>
+          </div>
         </div>
         <!-- STATS -->
         <div class="tab" data-tab="stats">
@@ -162,6 +180,7 @@
 
 <script src="js/data.js"></script>
 <script src="js/music.js"></script>
+<script src="js/catalog.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/viz.js"></script>
 <script src="js/app.js"></script>

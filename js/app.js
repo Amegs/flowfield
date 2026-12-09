@@ -22,6 +22,7 @@ const DEFAULTS = {
   timer:{ kind:'inf', minutes:30, work:25, brk:5, rounds:4, breakMusic:true },
   layers:{}, volume:.8, voice:{ on:true, name:'', volume:.9 },
   profile:null, intent:'', tab:'session', libGenre:'all',
+  source:'real', realGenre:{ focus:'any', relax:'any', sleep:'any', meditate:'any' },
 };
 const state = load('flowfield2.settings', DEFAULTS);
 const lib = load('flowfield2.library', { favs:[], recent:[] });
@@ -37,7 +38,68 @@ engine.setVolume(state.volume);
 for (const [id, v] of Object.entries(state.layers)) engine.setLayer(id, v);
 
 const curAct = () => actDef(state.mode, state.activity[state.mode]);
-const cfgFromState = () => ({ mode:state.mode, activity:curAct().id, genre:state.genre[state.mode], effect:state.effect[state.mode], adhd:state.adhd && state.mode === 'focus' });
+const cfgFromState = () => ({ mode:state.mode, activity:curAct().id, genre:state.genre[state.mode], effect:state.effect[state.mode], adhd:state.adhd && state.mode === 'focus', source:state.source });
+
+/* ---------------- real recordings + your own music ---------------- */
+const REAL_GENRE_NAME = { electronic:'Electronic', ambient:'Ambient & calm', lofi:'Lo-fi beats', jazz:'Jazz', piano:'Piano & classical', acoustic:'Acoustic & orchestral', atmos:'Drone & atmospheric', mine:'Your music' };
+const SOURCES = { real:'Real recordings', gen:'Generative', mine:'My music' };
+const CATALOG = {}, CAT_BY_ID = {};
+for (const [m, rows] of Object.entries(CATALOG_RAW)) CATALOG[m] = rows.map(([src, file, dur, title, album, genre]) => {
+  const S = CATALOG_SRC[src], id = src + ':' + file;
+  return CAT_BY_ID[id] = CAT_BY_ID[id] || { real:true, id, url:`https://archive.org/download/${S.item}/${file}`, dur, title, album, genre, mode:m, artist:S.artist, license:S.license };
+});
+const MINE = [];
+const realGenres = m => { const c = {}; for (const e of CATALOG[m] || []) c[e.genre] = (c[e.genre] || 0) + 1; return c; };
+const realGenreOf = m => { const g = state.realGenre[m] || 'any'; return g !== 'any' && !(realGenres(m)[g] >= 3) ? 'any' : g; };
+function realPool(mode){
+  if (state.source === 'mine') return MINE;
+  const m = CATALOG[mode] ? mode : 'relax', all = CATALOG[m], g = CATALOG[mode] ? realGenreOf(m) : 'any';
+  const f = g === 'any' ? all : all.filter(e => e.genre === g);
+  return f.length ? f : all;
+}
+function sourceGenreName(m){
+  if (state.source === 'mine') return 'Your music';
+  if (state.source === 'real'){ const g = realGenreOf(m); return g === 'any' ? 'Real recordings' : REAL_GENRE_NAME[g]; }
+  return genreName(state.genre[m]);
+}
+/* your own files live only on this device (IndexedDB), never uploaded */
+const mineDB = (() => { let p; return () => p || (p = new Promise((res, rej) => {
+  const r = indexedDB.open('flowfield-mine', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('tracks', { keyPath:'id' });
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+})); })();
+const idb = (mode, fn) => mineDB().then(db => new Promise((res, rej) => { const tx = db.transaction('tracks', mode), q = fn(tx.objectStore('tracks')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); }));
+const mineEntry = t => ({ real:true, mine:true, id:t.id, title:t.name, dur:t.dur || 0, genre:'mine', album:'', artist:'Your music', url:URL.createObjectURL(t.blob) });
+async function mineLoad(){
+  try { const all = await idb('readonly', st => st.getAll()); MINE.length = 0; all.sort((a, b) => a.added - b.added).forEach(t => MINE.push(mineEntry(t))); }
+  catch { /* private mode / storage blocked */ }
+  renderSession(); renderLibrary(); renderNow();
+}
+const probeDur = file => new Promise(res => { const a = new Audio(), u = URL.createObjectURL(file); a.preload = 'metadata'; a.onloadedmetadata = () => { res(isFinite(a.duration) ? a.duration : 0); URL.revokeObjectURL(u); }; a.onerror = () => { res(0); URL.revokeObjectURL(u); }; a.src = u; });
+async function mineAdd(files){
+  let n = 0;
+  for (const f of files){
+    if (!/^audio\//.test(f.type) && !/\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm)$/i.test(f.name)) continue;
+    const t = { id:'mine:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name:f.name.replace(/\.[^.]+$/, ''), blob:f, dur:await probeDur(f), added:Date.now() };
+    try { await idb('readwrite', st => st.put(t)); MINE.push(mineEntry(t)); n++; } catch { toast('Could not save that file on this device'); break; }
+  }
+  if (n){ toast(`Added ${n} track${n > 1 ? 's' : ''} to My music`); if (state.source !== 'mine') setSource('mine'); }
+  renderSession(); renderLibrary();
+}
+async function mineRemove(id){
+  const i = MINE.findIndex(e => e.id === id); if (i < 0) return;
+  URL.revokeObjectURL(MINE[i].url); MINE.splice(i, 1);
+  try { await idb('readwrite', st => st.delete(id)); } catch {}
+  lib.favs = lib.favs.filter(f => f.id !== id); lib.recent = lib.recent.filter(f => f.id !== id); saveLib();
+  if (engine.track?.id === id) engine.newTrack({ xfade:1.5 });
+  renderLibrary();
+}
+function setSource(src){
+  if (src === 'mine' && !MINE.length){ toast('Add your own music files first'); state.tab = 'library'; saveState(); renderTabs(); if (matchMedia('(max-width:760px)').matches) openSheet('library'); setTimeout(() => $('#mineAdd')?.scrollIntoView({ block:'center' }), 80); return; }
+  state.source = src; saveState(); engine.realFails = 0;
+  applyEngine({ regen:true, xfade:3 });
+  renderAll();
+}
 
 /* ---------------- runtime ---------------- */
 const timer = { elapsed:0, phase:'work', phaseElapsed:0, round:1, breakSilent:false };
@@ -133,8 +195,17 @@ function startStream(m){
 }
 
 /* ---------------- tracks, favorites, library ---------------- */
-const trackKey = e => `${e.mode}:${e.genre}:${e.seed}`;
-const trackEntry = T => ({ seed:T.seed, mode:T.mode, genre:T.genre, activity:T.activity, name:T.name, key:NOTE[T.root % 12] + ' ' + T.scaleName, bpm:T.bpm, minutes:Math.round(T.lengthSec / 60) });
+const trackKey = e => e.real ? 'real:' + e.id : `${e.mode}:${e.genre}:${e.seed}`;
+const trackEntry = T => T.real
+  ? { real:true, mine:!!T.mine, id:T.id, mode:T.mode, genre:T.genre, name:T.title || T.name, artist:T.artist, album:T.album || '', minutes:Math.max(1, Math.round((T.dur || engine.duration) / 60)) }
+  : { seed:T.seed, mode:T.mode, genre:T.genre, activity:T.activity, name:T.name, key:NOTE[T.root % 12] + ' ' + T.scaleName, bpm:T.bpm, minutes:Math.round(T.lengthSec / 60) };
+const resolveReal = e => e.mine ? MINE.find(m => m.id === e.id) : CAT_BY_ID[e.id];
+function trackMeta(T){
+  if (!T) return '';
+  const time = `${fmt(engine.position)} / ${fmt(engine.duration)}`;
+  if (T.real) return `${T.artist}${T.album ? ' · ' + T.album : ''} · ${time}`;
+  return `${genreName(T.genre)} · ${NOTE[T.root % 12]} ${T.scaleName} · ${T.bpm} BPM · ${time}`;
+}
 const isFav = e => lib.favs.some(f => trackKey(f) === trackKey(e));
 function toggleFav(e){
   if (!e || !MODES[e.mode]) return;
@@ -144,7 +215,20 @@ function toggleFav(e){
   saveLib(); renderNow(); renderLibrary();
 }
 function playTrack(e){
+  if (e.real){
+    const full = resolveReal(e);
+    if (!full) return toast('That track is no longer available');
+    state.source = e.mine ? 'mine' : 'real';
+    if (!e.mine && MODES[e.mode]) state.mode = e.mode;
+    saveState(); syncGuide(); engine.realFails = 0;
+    if (timer.phase === 'break' || waking) return toast('Available after the break');
+    engine.configure(cfgFromState(), { entry:full, xfade:2.5 });
+    renderAll();
+    if (!engine.running) play();
+    return;
+  }
   if (!MODES[e.mode]) return;
+  state.source = 'gen';
   state.mode = e.mode; state.genre[e.mode] = e.genre;
   if (e.activity && MODES[e.mode].activities.some(a => a.id === e.activity)) state.activity[e.mode] = e.activity;
   saveState(); syncGuide();
@@ -152,6 +236,14 @@ function playTrack(e){
   renderAll();
   if (!engine.running) play();
 }
+engine.pickReal = (cfg, prev) => {
+  const pool = realPool(cfg.mode); if (!pool.length) return null;
+  const avoid = new Set(lib.recent.slice(0, Math.min(10, pool.length - 1)).map(r => r.id));
+  if (prev) avoid.add(prev.id);
+  const cand = pool.filter(e => !avoid.has(e.id)), list = cand.length ? cand : pool;
+  return list[Math.floor(Math.random() * list.length)];
+};
+engine.onRealError = (T, n) => toast(n >= 4 ? 'Can’t reach the music server — switching to generative music for now' : `Couldn’t load “${T ? T.name : 'track'}” — skipping`);
 engine.onTrack = T => {
   if (MODES[T.mode]){
     const e = trackEntry(T);
@@ -199,9 +291,20 @@ function renderSession(){
   const M = MODES[state.mode], a = curAct();
   chips($('#activityChips'), M.activities.map(x => ({ id:x.id, name:x.name, tag:x.guide ? (x.guide === 'breath' ? '◎' : '♪') : '', title:x.desc })), a.id, selectActivity);
   $('#actCount').textContent = `${M.activities.length} presets`;
-  $('#actDesc').innerHTML = `${esc(a.desc)}<br><span style="color:var(--dim)">Presets ${genreName(a.genre || state.genre[state.mode])}${a.effect ? ', ' + EFFECT_NAME[a.effect] + ' effect' : ''}${a.layers ? ', ' + Object.keys(a.layers).map(id => LAYERS.find(l => l.id === id).name).join(' + ') : ''}${a.guide ? ', voice guidance' : ''}${a.timer ? `, ${a.timer} min timer` : ''}</span>`;
-  chips($('#genreChips'), GENRES, state.genre[state.mode], selectGenre);
-  $('#genreDesc').textContent = GENRES.find(g => g.id === state.genre[state.mode]).desc;
+  $('#actDesc').innerHTML = `${esc(a.desc)}<br><span style="color:var(--dim)">Presets ${state.source === 'real' ? REAL_GENRE_NAME[a.genre] || 'music' : state.source === 'mine' ? 'your music' : genreName(a.genre || state.genre[state.mode])}${a.effect ? ', ' + EFFECT_NAME[a.effect] + ' effect' : ''}${a.layers ? ', ' + Object.keys(a.layers).map(id => LAYERS.find(l => l.id === id).name).join(' + ') : ''}${a.guide ? ', voice guidance' : ''}${a.timer ? `, ${a.timer} min timer` : ''}</span>`;
+  $$('#sourceSeg button').forEach(b => b.classList.toggle('active', b.dataset.v === state.source));
+  $('#sourceHint').textContent = state.source === 'real' ? `Human-made recordings — ${CATALOG[state.mode].length} tracks for ${M.label.toLowerCase()}, streamed from the Internet Archive. The neural effect is applied live.`
+    : state.source === 'mine' ? `${MINE.length} of your own file${MINE.length === 1 ? '' : 's'}, shuffled, with the neural effect applied. They stay on this device.`
+    : 'Endless music composed live on your device, never the same twice.';
+  $('#genreGroup').style.display = state.source === 'mine' ? 'none' : '';
+  if (state.source === 'real'){
+    const c = realGenres(state.mode), cur = realGenreOf(state.mode);
+    chips($('#genreChips'), [{ id:'any', name:'Any', tag:CATALOG[state.mode].length }, ...Object.keys(REAL_GENRE_NAME).filter(g => c[g] >= 3).map(g => ({ id:g, name:REAL_GENRE_NAME[g], tag:c[g] }))], cur, selectRealGenre);
+    $('#genreDesc').textContent = cur === 'any' ? 'A mix of every style that suits this mode.' : `${c[cur]} ${REAL_GENRE_NAME[cur].toLowerCase()} tracks.`;
+  } else {
+    chips($('#genreChips'), GENRES, state.genre[state.mode], selectGenre);
+    $('#genreDesc').textContent = GENRES.find(g => g.id === state.genre[state.mode]).desc;
+  }
   const eff = state.effect[state.mode], adhdOn = state.adhd && state.mode === 'focus';
   $$('#effectSeg button').forEach(b => b.classList.toggle('active', b.dataset.v === eff));
   $('#effectSeg').classList.toggle('disabled', adhdOn);
@@ -243,37 +346,48 @@ function renderVoices(){
   sel.value = state.voice.name;
   if (!hasSpeech) sel.disabled = true;
 }
-function artStyle(e){ const h = e.seed % 360, c = MODE_COLORS[e.mode] || MODE_COLORS.focus; return `background:linear-gradient(135deg,hsl(${h} 70% 58%),${c[1]})`; }
-function itemHTML(e, current){
+function artStyle(e){ const h = (e.real ? hashStr(e.id) : e.seed) % 360, c = MODE_COLORS[e.mode] || MODE_COLORS.focus; return `background:linear-gradient(135deg,hsl(${h} 70% 58%),${c[1]})`; }
+function itemHTML(e, current, removable){
+  const sub = e.real ? `${e.mine ? 'Your file' : esc(e.artist)}${e.mine ? '' : ' · ' + REAL_GENRE_NAME[e.genre]} · ${e.minutes} min`
+    : `${MODES[e.mode].label} · ${genreName(e.genre)} · ${esc(e.key)} · ${e.bpm} BPM · ${e.minutes} min`;
   return `<div class="item${current ? ' current' : ''}" data-k="${trackKey(e)}"><div class="art" style="${artStyle(e)}">${PLAY}</div>
-    <div class="t"><b>${esc(e.name)}</b><small>${MODES[e.mode].label} · ${genreName(e.genre)} · ${esc(e.key)} · ${e.bpm} BPM · ${e.minutes} min</small></div>
-    <button class="hb${isFav(e) ? ' on' : ''}" title="Favorite">${HEART}</button></div>`;
+    <div class="t"><b>${esc(e.name)}</b><small>${sub}</small></div>
+    ${removable ? `<button class="hb rm" title="Remove from this device">×</button>` : ''}<button class="hb${isFav(e) ? ' on' : ''}" title="Favorite">${HEART}</button></div>`;
 }
 function bindList(el, entries){
   el.querySelectorAll('.item').forEach((it, i) => {
     const e = entries[i];
-    it.onclick = ev => { if (ev.target.closest('.hb')) toggleFav(e); else playTrack(e); };
+    it.onclick = ev => { if (ev.target.closest('.rm')) mineRemove(e.id); else if (ev.target.closest('.hb')) toggleFav(e); else playTrack(e); };
   });
 }
+const realItem = e => ({ real:true, mine:!!e.mine, id:e.id, mode:e.mode || state.mode, genre:e.genre, name:e.title, artist:e.artist, album:e.album, minutes:Math.max(1, Math.round(e.dur / 60)) });
 function renderLibrary(){
   const T = engine.track, curK = T ? trackKey(T) : '';
   // for you
   $('#forYou').innerHTML = Object.keys(MODES).map(m => {
     const a = actDef(m, state.activity[m]), c = MODE_COLORS[m];
-    return `<button class="fy" data-m="${m}" style="--c1:${c[0]};--c2:${c[1]}"><em>${MODES[m].wave}</em><b>Your ${MODES[m].label} stream</b><small>${a.name} · ${genreName(state.genre[m])}</small></button>`;
+    return `<button class="fy" data-m="${m}" style="--c1:${c[0]};--c2:${c[1]}"><em>${MODES[m].wave}</em><b>Your ${MODES[m].label} stream</b><small>${a.name} · ${sourceGenreName(m)}</small></button>`;
   }).join('');
   $$('#forYou .fy').forEach(b => b.onclick = () => startStream(b.dataset.m));
   // favorites
   $('#favCount').textContent = lib.favs.length ? lib.favs.length : '';
   $('#favList').innerHTML = lib.favs.length ? lib.favs.map(e => itemHTML(e, trackKey(e) === curK)).join('') : '<div class="empty">Tap ♥ on a track you like to save it here.</div>';
   bindList($('#favList'), lib.favs);
-  // library
+  // my music (files on this device)
+  const mine = MINE.map(realItem);
+  $('#mineCount').textContent = MINE.length || '';
+  $('#mineList').innerHTML = mine.length ? mine.map(e => itemHTML(e, trackKey(e) === curK, true)).join('') : '<div class="empty">Add MP3, M4A, WAV, OGG or FLAC files. They stay on this device and play with the neural effect.</div>';
+  bindList($('#mineList'), mine);
+  // library: real recordings or generative tracks
   const q = $('#libSearch').value.trim().toLowerCase();
-  const all = LIBRARY[state.mode];
-  const list = all.filter(e => (state.libGenre === 'all' || e.genre === state.libGenre) && (!q || e.name.toLowerCase().includes(q) || e.key.toLowerCase().includes(q)));
-  $('#libTitle').textContent = `${MODES[state.mode].label} library`;
-  $('#libCount').textContent = `${list.length} of ${all.length} tracks`;
-  chips($('#libGenres'), [{ id:'all', name:'All' }, ...GENRES], state.libGenre, g => { state.libGenre = g; saveState(); renderLibrary(); });
+  const gen = state.source === 'gen';
+  const all = gen ? LIBRARY[state.mode] : CATALOG[state.mode].map(realItem);
+  const gl = gen ? GENRES : Object.keys(realGenres(state.mode)).map(id => ({ id, name:REAL_GENRE_NAME[id] }));
+  if (state.libGenre !== 'all' && !gl.some(g => g.id === state.libGenre)) state.libGenre = 'all';
+  const list = all.filter(e => (state.libGenre === 'all' || e.genre === state.libGenre) && (!q || [e.name, e.key, e.artist, e.album].some(x => x && x.toLowerCase().includes(q))));
+  $('#libTitle').textContent = `${MODES[state.mode].label} · ${gen ? 'generative' : 'real recordings'}`;
+  $('#libCount').textContent = `${list.length} of ${all.length}`;
+  chips($('#libGenres'), [{ id:'all', name:'All' }, ...gl], state.libGenre, g => { state.libGenre = g; saveState(); renderLibrary(); });
   $('#libList').innerHTML = list.map(e => itemHTML(e, trackKey(e) === curK)).join('') || '<div class="empty">No tracks match.</div>';
   bindList($('#libList'), list);
   // recent
@@ -311,11 +425,11 @@ function renderNow(){
   $('#waveTag').innerHTML = `<b>${band(rate)}</b>-wave enhanced · ${rate} Hz`;
   $('#actLabel').textContent = breakNow ? 'Break · Recharge' : waking ? 'Waking up' : `${M.label} · ${a.name}`;
   if (T){
-    $('#trackMeta').textContent = `${genreName(T.genre)} · ${NOTE[(T.root) % 12]} ${T.scaleName} · ${T.bpm} BPM · ${fmt(engine.position)} / ${fmt(T.lengthSec)}`;
+    $('#trackMeta').textContent = trackMeta(T);
     $('#favBtn').classList.toggle('on', isFav(trackEntry(T)));
   }
   $('#heroTitle').textContent = `Start your ${M.label.toLowerCase()} stream`;
-  $('#heroSub').textContent = `${a.name} · ${genreName(state.genre[state.mode])} · ${state.adhd && state.mode === 'focus' ? 'ADHD' : EFFECT_NAME[state.effect[state.mode]]} effect${state.profile && !state.profile.skipped && state.mode === 'focus' ? ' · tuned to you' : ''}`;
+  $('#heroSub').textContent = `${a.name} · ${sourceGenreName(state.mode)} · ${state.adhd && state.mode === 'focus' ? 'ADHD' : EFFECT_NAME[state.effect[state.mode]]} effect${state.profile && !state.profile.skipped && state.mode === 'focus' ? ' · tuned to you' : ''}`;
   const hr = new Date().getHours();
   $('#greet').textContent = hr < 5 ? 'Still up?' : hr < 12 ? 'Good morning.' : hr < 18 ? 'Good afternoon.' : 'Good evening.';
   $('#heroAlt').innerHTML = 'or start ' + Object.keys(MODES).filter(m => m !== state.mode).map(m => `<button data-m="${m}">${MODES[m].label}</button>`).join('');
@@ -358,7 +472,7 @@ function updateMediaSession(){
   if (!('mediaSession' in navigator)) return;
   const T = engine.track;
   if (T) navigator.mediaSession.metadata = new MediaMetadata({
-    title: T.name, artist: `Flowfield · ${MODES[state.mode].label} · ${curAct().name}`, album: genreName(T.genre),
+    title: T.name, artist: T.real ? T.artist : `Flowfield · ${MODES[state.mode].label} · ${curAct().name}`, album: T.real ? (T.album || `Flowfield · ${MODES[state.mode].label}`) : genreName(T.genre),
     artwork: [{ src:'icons/icon-192.png', sizes:'192x192', type:'image/png' }, { src:'icons/icon-512.png', sizes:'512x512', type:'image/png' }],
   });
   navigator.mediaSession.playbackState = engine.running ? 'playing' : 'paused';
@@ -408,7 +522,7 @@ function setMode(m, force){
 function selectActivity(id){
   const a = actDef(state.mode, id);
   state.activity[state.mode] = id;
-  if (a.genre) state.genre[state.mode] = a.genre;
+  if (a.genre){ state.genre[state.mode] = a.genre; state.realGenre[state.mode] = realGenres(state.mode)[a.genre] >= 3 ? a.genre : 'any'; }
   if (a.effect) state.effect[state.mode] = a.effect;
   if (a.layers) for (const [lid, v] of Object.entries(a.layers)) setLayer(lid, v, true);
   if (a.timer && state.timer.kind !== 'count'){ state.timer.kind = 'count'; state.timer.minutes = a.timer; resetTimer(); toast(`Timer set to ${a.timer} min${a.wake ? ' — you will be woken gently' : ''}`); }
@@ -418,6 +532,7 @@ function selectActivity(id){
   renderAll();
 }
 function selectGenre(id){ state.genre[state.mode] = id; saveState(); applyEngine({ regen:true }); renderAll(); }
+function selectRealGenre(id){ state.realGenre[state.mode] = id; saveState(); applyEngine({ regen:true }); renderAll(); }
 function setLayer(id, v, quiet){ state.layers[id] = v; if (!v) delete state.layers[id]; engine.setLayer(id, v); saveState(); renderSounds(); void quiet; }
 function applyScape(s){ for (const L of LAYERS) setLayer(L.id, s.layers[L.id] || 0); toast(`Soundscape: ${s.name}`); }
 function timerChanged(){ saveState(); resetTimer(); renderSession(); }
@@ -448,7 +563,7 @@ function startBreak(){
     return;
   }
   timer.phase = 'break'; timer.phaseElapsed = 0; Guide.silence();
-  if (T.breakMusic){ engine.configure({ mode:'relax', activity:'recharge', genre:state.genre.relax, effect:'low', adhd:false }, { regen:true, xfade:5 }); }
+  if (T.breakMusic){ engine.configure({ mode:'relax', activity:'recharge', genre:state.genre.relax, effect:'low', adhd:false, source:state.source }, { regen:true, xfade:5 }); }
   else { engine.pause(3); timer.breakSilent = true; }
   toast(`Break time — ${T.brk} minutes. Stand up and stretch.`);
   renderNow();
@@ -489,7 +604,7 @@ setInterval(() => {
     else if (timer.phase === 'break' && (engine.running || timer.breakSilent)){ timer.phaseElapsed += dt; if (timer.phaseElapsed >= T.brk * 60) endBreak(); }
   }
   renderTimer();
-  if (engine.track && started) $('#trackMeta').textContent = `${genreName(engine.track.genre)} · ${NOTE[engine.track.root % 12]} ${engine.track.scaleName} · ${engine.track.bpm} BPM · ${fmt(engine.position)} / ${fmt(engine.track.lengthSec)}`;
+  if (engine.track && started) $('#trackMeta').textContent = trackMeta(engine.track);
 }, 250);
 setInterval(renderStats, 20000);
 
@@ -568,6 +683,9 @@ $('#voiceSel').onchange = e => { state.voice.name = e.target.value; saveState();
 $('#voiceVol').oninput = e => { state.voice.volume = +e.target.value; saveState(); };
 $('#voiceTest').onclick = () => Guide.say('Take a slow breath in... and let it go.', true);
 $('#libSearch').oninput = renderLibrary;
+$('#sourceSeg').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== state.source) setSource(v); };
+$('#mineAdd').onclick = () => $('#mineInput').click();
+$('#mineInput').onchange = e => { mineAdd([...e.target.files]); e.target.value = ''; };
 $$('#ptabs button').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; saveState(); renderTabs(); });
 $$('#mnav button').forEach(b => b.onclick = () => openSheet(b.dataset.tab));
 $('#sheetBackdrop').onclick = closeSheet; $('#sheetHandle').onclick = closeSheet;
@@ -602,6 +720,7 @@ document.addEventListener('keydown', e => {
 engine.configure(cfgFromState());
 renderVoices();
 renderAll();
+mineLoad().then(() => { if (state.source === 'mine' && !MINE.length){ state.source = 'real'; saveState(); applyEngine({ regen:true }); renderAll(); } });
 document.fonts?.ready.then(renderModes);
 if (!state.profile) setTimeout(openQuiz, 700);
 // installable + offline when served over http(s), e.g. GitHub Pages

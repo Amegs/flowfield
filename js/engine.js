@@ -3,13 +3,15 @@
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
+const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 
 class Engine {
   constructor(){
     this.ctx = null; this.running = false; this.track = null; this.bus = null; this.pauseToken = 0;
     this.cfg = { mode:'focus', activity:'deep', genre:'electronic', effect:'med', adhd:false };
     this.layers = {}; this.layerLevels = {}; this.volumeLevel = .8; this.ksCache = new Map();
-    this.onTrack = () => {};
+    this.onTrack = () => {}; this.pickReal = () => null; this.onRealError = () => {};
+    this.realFails = 0; this.REAL_LEVEL = .8;
     this.applyParams(true);
   }
 
@@ -126,11 +128,11 @@ class Engine {
   configure(cfg, opts = {}){
     const old = this.cfg;
     this.cfg = { ...cfg };
-    const regen = opts.seed != null || opts.regen || old.mode !== cfg.mode || old.genre !== cfg.genre;
+    const regen = opts.seed != null || opts.entry || opts.regen || old.mode !== cfg.mode || old.genre !== cfg.genre || old.source !== cfg.source;
     this.applyParams(false);
     if (regen){
-      if (this.ctx) this.newTrack({ seed:opts.seed, xfade: this.running ? (opts.xfade ?? 4) : 0 });
-      else { this.pendingSeed = opts.seed; this.track = null; }
+      if (this.ctx) this.newTrack({ seed:opts.seed, entry:opts.entry, xfade: this.running ? (opts.xfade ?? 4) : 0 });
+      else { this.pendingSeed = opts.seed; this.pendingEntry = opts.entry; this.track = null; }
     }
   }
   setVolume(v){ this.volumeLevel = v; if (this.ctx) this.master.gain.setTargetAtTime(v * v, this.ctx.currentTime, .05); }
@@ -142,9 +144,11 @@ class Engine {
     const tok = ++this.pauseToken;
     if (this.ctx.state !== 'running') await this.ctx.resume();
     if (tok !== this.pauseToken) return false;
-    if (!this.track) this.newTrack({ seed:this.pendingSeed }); this.pendingSeed = null;
+    this.unlockDecks();
+    if (!this.track) this.newTrack({ seed:this.pendingSeed, entry:this.pendingEntry }); this.pendingSeed = this.pendingEntry = null;
     if (!this.bus) this.bus = this.makeBus(1);
     this.running = true;
+    if (this.track?.real && this.deck) this.deck.el.play().catch(() => {});
     this.ramp(this.fade.gain, 1, 1.5);
     this.nextTime = this.ctx.currentTime + .1;
     if (!this.timer) this.timer = setInterval(() => this.tick(), 100);
@@ -156,7 +160,7 @@ class Engine {
     this.ramp(this.fade.gain, 0, secs);
     this.retireBus(this.bus, secs); this.bus = this.makeBus(1);     // notes already scheduled ahead fade away
     const tok = ++this.pauseToken;
-    setTimeout(() => { if (tok === this.pauseToken && !this.running) this.ctx.suspend(); }, secs * 1000 + 400);
+    setTimeout(() => { if (tok === this.pauseToken && !this.running){ this.decks?.forEach(d => d.el.pause()); this.ctx.suspend(); } }, secs * 1000 + 400);
   }
   makeBus(v){
     const main = this.ctx.createGain(), send = this.ctx.createGain();
@@ -178,8 +182,13 @@ class Engine {
   }
 
   /* ---------------- tracks ---------------- */
-  newTrack({ seed, xfade = 0 } = {}){
-    if (!this.ctx){ this.pendingSeed = seed; return; }
+  newTrack({ seed, entry, xfade = 0 } = {}){
+    if (!this.ctx){ this.pendingSeed = seed; this.pendingEntry = entry; return; }
+    if (this.cfg.source && this.cfg.source !== 'gen' && seed == null && this.realFails < 4){
+      const e = entry || this.pickReal(this.cfg, this.track);
+      if (e) return this.startReal(e, xfade);
+    }
+    this.stopReal(Math.max(.3, xfade));
     if (seed == null) seed = (Math.random() * 4294967296) >>> 0;
     const c = this.cfg, T = this.track = planTrack(seed, c.mode, c.activity, c.genre);
     this.R = T.R;
@@ -195,7 +204,47 @@ class Engine {
     this.vinyl.gain.setTargetAtTime(T.genre === 'lofi' ? .5 : 0, now, .8);
     this.onTrack(T);
   }
-  get position(){ return this.track ? this.step * this.stepDur : 0; }
+  get position(){ return !this.track ? 0 : this.track.real ? (this.deck?.el.currentTime || 0) : this.step * this.stepDur; }
+  get duration(){ const T = this.track; if (!T) return 0; if (!T.real) return T.lengthSec; const d = this.deck?.el.duration; return isFinite(d) && d > 0 ? d : T.lengthSec; }
+
+  /* ---------------- real recordings: <audio> -> neural modulation (no reverb, they're already mixed) ---------------- */
+  makeDeck(){
+    const el = new Audio(); el.crossOrigin = 'anonymous'; el.preload = 'auto'; el.setAttribute('playsinline', '');
+    const g = this.ctx.createGain(); g.gain.value = 0;
+    this.ctx.createMediaElementSource(el).connect(g); g.connect(this.am);
+    const d = { el, g };
+    el.addEventListener('playing', () => { if (d === this.deck) this.realFails = 0; });
+    el.addEventListener('ended', () => { if (d === this.deck && this.running) this.newTrack({ xfade:0 }); });
+    el.addEventListener('error', () => {
+      if (d !== this.deck || !el.getAttribute('src')) return;
+      this.realFails++; this.onRealError(this.track, this.realFails);
+      setTimeout(() => { if (d === this.deck) this.newTrack({ xfade:0 }); }, 600);
+    });
+    return d;
+  }
+  unlockDecks(){ // iOS only lets an <audio> play later if it was started inside a tap once
+    if (!this.decks) this.decks = [this.makeDeck(), this.makeDeck()];
+    for (const d of this.decks) if (!d.unlocked){ d.unlocked = true; if (!d.el.getAttribute('src')){ d.el.src = SILENT_WAV; d.el.play().then(() => { if (d.el.src === SILENT_WAV) d.el.pause(); }).catch(() => {}); } }
+  }
+  startReal(e, xfade){
+    const now = this.ctx.currentTime, x = Math.max(.05, xfade);
+    if (!this.decks) this.decks = [this.makeDeck(), this.makeDeck()];
+    if (!this.track?.real){ this.retireBus(this.bus, Math.max(.3, xfade)); this.bus = this.makeBus(1); }  // fade out generative notes
+    this.vinyl.gain.setTargetAtTime(0, now, .8);
+    const old = this.deck, d = this.deck = this.decks[this.deckIdx = (this.deckIdx ? 0 : 1)];
+    if (old && old !== d){ this.ramp(old.g.gain, 0, Math.max(.3, xfade)); setTimeout(() => { if (this.deck !== old) old.el.pause(); }, Math.max(.3, xfade) * 1000 + 200); }
+    d.g.gain.cancelScheduledValues(now); d.g.gain.setValueAtTime(0, now); d.g.gain.linearRampToValueAtTime(this.REAL_LEVEL, now + x);
+    d.el.src = e.url;
+    if (this.running) d.el.play().catch(() => {});
+    this.xfading = false;
+    this.track = { ...e, real:true, name:e.title, lengthSec:e.dur, mode: e.mode || (MODES[this.cfg.mode] ? this.cfg.mode : 'relax') };
+    this.onTrack(this.track);
+  }
+  stopReal(secs){
+    if (!this.deck) return;
+    const d = this.deck; this.deck = null;
+    this.ramp(d.g.gain, 0, secs); setTimeout(() => { if (this.deck !== d) d.el.pause(); }, secs * 1000 + 200);
+  }
   degSemi(n){ const s = this.track.scale; return s[((n % 7) + 7) % 7] + 12 * Math.floor(n / 7); }
   chordNotes(deg){
     const out = [], top = this.root + 28;
@@ -207,6 +256,11 @@ class Engine {
   /* ---------------- scheduler ---------------- */
   tick(){
     if (!this.running || !this.track) return;
+    if (this.track.real){   // start the crossfade into the next recording a few seconds before this one ends
+      const el = this.deck?.el;
+      if (el && !this.xfading && isFinite(el.duration) && el.duration > 20 && el.duration - el.currentTime < 6){ this.xfading = true; this.newTrack({ xfade:6 }); }
+      return;
+    }
     const now = this.ctx.currentTime;
     if (this.nextTime < now - .2) this.nextTime = now + .05;   // recovered from timer throttling
     while (this.nextTime < now + 2){

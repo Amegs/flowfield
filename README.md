@@ -1,14 +1,21 @@
 # Flowfield
 
-Generative music for focus, relaxation, meditation and sleep. Every track is composed live in the browser with the Web Audio API, and amplitude modulation is added at a rate matched to a brainwave band: beta for focus, alpha for relaxing, theta for meditation, delta for sleep.
+Music for focus, relaxation, meditation and sleep, with amplitude modulation added live at a rate matched to a brainwave band: beta for focus, alpha for relaxing, theta for meditation, delta for sleep.
 
-No downloads, no accounts, no audio files. Runs offline.
+Choose the music source in the Session tab:
+
+- **Real recordings:** about 620 human-made tracks streamed from the Internet Archive, under free licenses (see Music credits).
+- **Generative:** endless music composed live in the browser with the Web Audio API. Works offline.
+- **My music:** your own audio files. They stay on your device (IndexedDB) and are never uploaded.
+
+No accounts.
 
 ## Features
 
 - **4 modes, 40 activity presets.** Each activity sets the genre, modulation rate, tempo and density, and sometimes the intensity, background sounds or a timer.
 - **Neural effect** set to Low, Medium or High, plus an ADHD mode. A short quiz picks your starting level.
-- **6 genres:** Soft Electronic, Ambient, Lo-fi, Piano, Acoustic (Karplus-Strong guitar) and Atmospheric.
+- **Real-recording genres:** Lo-fi beats, Jazz, Electronic, Piano & classical, Acoustic & orchestral, Ambient, and Drone & atmospheric. Tracks crossfade.
+- **6 generative genres:** Soft Electronic, Ambient, Lo-fi, Piano, Acoustic (Karplus-Strong guitar) and Atmospheric.
 - **200-track library:** 50 named tracks per mode. Tracks run 22–45 minutes and change progression and key every few minutes.
 - **Favorites and recently played.** A track is defined by its seed, so it replays exactly.
 - **17 layerable soundscapes:** rain, thunderstorm, crashing waves, ocean, stream, waterfall, forest, birdsong, crickets, wind, fireplace, café, train, fan, and white, pink and brown noise. Includes 7 one-click mixes.
@@ -39,9 +46,19 @@ No downloads, no accounts, no audio files. Runs offline.
 | `css/app.css` | Styles, including the phone layout |
 | `js/data.js` | Modes, activities, genres, sounds, guided scripts, quiz |
 | `js/music.js` | Deterministic track planner and the 200-track library |
+| `js/catalog.js` | Real-recording catalog (generated from Internet Archive metadata) |
 | `js/engine.js` | Audio engine: instruments, scheduler, neural modulation, soundscapes |
 | `js/viz.js` | WebGL background and particle sphere |
 | `js/app.js` | UI, timers, voice guide, favorites, stats |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installable offline app |
 
 When you change files, bump `VERSION` in `sw.js` so installed phones pick up the update.
+
+## Music credits
+
+Real recordings are streamed from the [Internet Archive](https://archive.org).
+
+- Music by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Music by [Blue Dot Sessions](https://www.sessions.blue), licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). This project is non-commercial.
+- Chopin recordings by [Musopen](https://musopen.org), CC0 public domain.
+- J.S. Bach, *Open Goldberg Variations* and *Well-Tempered Clavier, Book 1*, performed by Kimiko Ishizaka, CC0 / public domain.

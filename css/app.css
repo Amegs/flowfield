@@ -172,6 +172,9 @@ select{width:100%;margin-top:12px;padding:9px 11px;border-radius:10px;border:1px
 .item .t small{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .hb{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--dim)}
 .item .hb:hover{color:#ff5c8a}.item .hb.on{color:#ff5c8a}
+.item .hb.rm{font-size:20px;line-height:1}.item .hb.rm:hover{color:#fff}
+.credits .hint a{color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+#sourceSeg button{padding:8px 2px;line-height:1.2}
 .item .hb svg{width:16px;height:16px}.item .hb.on path{fill:#ff5c8a}
 .empty{font-size:12.5px;color:var(--dim);padding:8px 2px}
 .plain .item{cursor:default}
