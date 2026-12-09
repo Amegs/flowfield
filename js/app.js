@@ -338,6 +338,10 @@ function renderSounds(){
     const v = state.layers[d.dataset.id] || 0;
     d.classList.toggle('on', v > 0); d.querySelector('input').value = v; d.querySelector('.lvl').style.width = (v * 100) + '%';
   }
+  if (typeof SFX !== 'undefined' && !$('#sfxCredits').childNodes.length)
+    $('#sfxCredits').innerHTML = 'Field recordings from <a href="https://freesound.org" target="_blank" rel="noopener">Freesound</a>, all CC0 (public domain): ' +
+      Object.entries(SFX).map(([id, s]) => `${esc(LAYERS.find(l => l.id === id)?.name || id)}: <a href="${esc(s.url)}" target="_blank" rel="noopener">“${esc(s.title)}”</a> by ${esc(s.author)}`).join(' · ') +
+      '. Fan and white, pink and brown noise are synthesized.';
   $('#volume').value = state.volume; $('#voiceOn').checked = state.voice.on; $('#voiceVol').value = state.voice.volume;
 }
 function renderVoices(){

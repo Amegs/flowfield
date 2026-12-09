@@ -4,7 +4,7 @@ Music for focus, relaxation, meditation and sleep, with amplitude modulation add
 
 Choose the music source in the Session tab:
 
-- **Real recordings:** about 620 human-made tracks streamed from the Internet Archive, under free licenses (see Music credits).
+- **Real recordings:** about 770 human-made tracks streamed from the Internet Archive, under free licenses (see Music credits).
 - **Generative:** endless music composed live in the browser with the Web Audio API. Works offline.
 - **My music:** your own audio files. They stay on your device (IndexedDB) and are never uploaded.
 
@@ -60,5 +60,6 @@ Real recordings are streamed from the [Internet Archive](https://archive.org).
 
 - Music by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Music by [Blue Dot Sessions](https://www.sessions.blue), licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). This project is non-commercial.
+- Lo-fi hip hop by independent artists on [Jamendo](https://www.jamendo.com) (mirrored on the Internet Archive), each under its artist's CC BY, BY-SA, BY-NC or BY-NC-SA 3.0 license. Only releases dated before mid-2023 are included, to avoid AI-generated music.
 - Chopin recordings by [Musopen](https://musopen.org), CC0 public domain.
 - J.S. Bach, *Open Goldberg Variations* and *Well-Tempered Clavier, Book 1*, performed by Kimiko Ishizaka, CC0 / public domain.

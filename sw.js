@@ -1,8 +1,8 @@
 // Offline cache for Flowfield. Bump VERSION whenever files change so phones pick up the update.
-const VERSION = 'flowfield-v4';
+const VERSION = 'flowfield-v5';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/data.js', 'js/music.js', 'js/catalog.js', 'js/engine.js', 'js/viz.js', 'js/app.js',
+  'js/data.js', 'js/music.js', 'js/catalog.js', 'js/sounds.js', 'js/engine.js', 'js/viz.js', 'js/app.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 self.addEventListener('install', e => {

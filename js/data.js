@@ -23,6 +23,7 @@ const MODES = {
       { id:'hyperfocus', name:'Hyperfocus', rate:18, density:.75, genre:'electronic', effect:'high', desc:'Maximum stimulation for long, locked-in sessions.' },
       { id:'gaming', name:'Gaming', rate:18, density:.85, bpm:8, drive:true, genre:'electronic', desc:'Energetic and pulsing without lyrics to compete with game audio.' },
       { id:'exam', name:'Exam Prep', rate:15, density:.42, genre:'acoustic', desc:'Warm, even music for long revision sessions.' },
+      { id:'study', name:'Study Beats', rate:14, density:.55, genre:'lofi', layers:{ rain:.12 }, desc:'Lo-fi hip hop beats to study to, with soft rain on the window.' },
     ]},
   relax: { label:'Relax', wave:'Alpha', bpm:[64,76], chordBars:4, trackMin:[25,35], scales:['major','lydian','dorian'],
     activities:[
@@ -36,6 +37,7 @@ const MODES = {
       { id:'evening', name:'Evening Calm', rate:8, density:.3, genre:'ambient', layers:{ crickets:.2 }, desc:'Settle in as the day gets dark.' },
       { id:'hobbies', name:'Hobbies & Crafts', rate:10, density:.5, groove:true, genre:'lofi', desc:'Relaxed company for drawing, cooking or tinkering.' },
       { id:'anxiety', name:'Anxiety Relief', rate:8, density:.22, bpm:-8, genre:'ambient', effect:'low', desc:'Very slow and soft to steady your breathing.' },
+      { id:'cafe', name:'Lo-fi Café', rate:10, density:.5, groove:true, genre:'lofi', layers:{ cafe:.16, rain:.1 }, desc:'Chill lo-fi beats in a cozy café on a rainy day.' },
     ]},
   sleep: { label:'Sleep', wave:'Delta', bpm:[48,56], chordBars:4, trackMin:[35,45], scales:['major','lydian'],
     activities:[

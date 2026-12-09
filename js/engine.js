@@ -475,7 +475,45 @@ class Engine {
     if (!L){ if (level <= 0) return; L = this.layers[id] = this.buildLayer(id); }
     L.out.gain.setTargetAtTime(level, this.ctx.currentTime, .25);
   }
+  /* recorded soundscapes (CC0 field recordings). Each sound ships as sounds/<id>.js holding base64 MP3, so it
+     loads the same way from file:// (the PC app), from GitHub Pages, and offline from the service worker cache. */
   buildLayer(id){
+    if (typeof SFX === 'undefined' || !SFX[id]) return this.buildSynthLayer(id);
+    const ctx = this.ctx, out = ctx.createGain(); out.gain.value = 0; out.connect(this.noiseBus);
+    const L = { out, ev:null };
+    this.loadSfx(id).then(buf => {
+      const s = ctx.createBufferSource(), g = ctx.createGain();
+      s.buffer = buf; s.loop = true; s.loopStart = buf.xfade; s.loopEnd = buf.duration; g.gain.value = SFX[id].gain || 1;
+      s.connect(g); g.connect(out); s.start(0, buf.xfade + Math.random() * Math.max(0, buf.duration - buf.xfade - 1));
+    }).catch(() => {   // couldn't load the recording (e.g. first run offline): use the synthesized version
+      const F = this.buildSynthLayer(id); F.out.disconnect(); F.out.gain.value = 1; F.out.connect(out); L.ev = F.ev;
+    });
+    return L;
+  }
+  loadSfx(id){
+    this.sfxCache = this.sfxCache || {};
+    return this.sfxCache[id] || (this.sfxCache[id] = new Promise((res, rej) => {
+      const sc = document.createElement('script'); sc.src = SFX[id].file; sc.async = true;
+      sc.onload = () => {
+        const b64 = window.SFX_DATA && window.SFX_DATA[id]; sc.remove();
+        if (!b64){ delete this.sfxCache[id]; return rej(new Error('no data')); }
+        delete window.SFX_DATA[id];
+        const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        this.ctx.decodeAudioData(u.buffer).then(buf => res(this.loopify(buf)), e => { delete this.sfxCache[id]; rej(e); });
+      };
+      sc.onerror = () => { sc.remove(); delete this.sfxCache[id]; rej(new Error('load failed')); };
+      document.head.appendChild(sc);
+    }));
+  }
+  loopify(buf, secs = 2.5){ // equal-power crossfade of the tail into the head so the loop has no seam
+    const sr = buf.sampleRate, N = Math.min(Math.floor(sr * secs), Math.floor(buf.length / 4));
+    for (let ch = 0; ch < buf.numberOfChannels; ch++){
+      const d = buf.getChannelData(ch), len = d.length;
+      for (let i = 0; i < N; i++){ const x = i / N; d[len - N + i] = d[len - N + i] * Math.sqrt(1 - x) + d[i] * Math.sqrt(x); }
+    }
+    buf.xfade = N / sr; return buf;
+  }
+  buildSynthLayer(id){
     const ctx = this.ctx, out = ctx.createGain(); out.gain.value = 0; out.connect(this.noiseBus);
     const L = { out, ev:null };
     const loop = (buf, rate = 1) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = .5; s.loopEnd = buf.duration; s.playbackRate.value = rate; s.start(0, .5 + Math.random() * (buf.duration - 1)); return s; };
